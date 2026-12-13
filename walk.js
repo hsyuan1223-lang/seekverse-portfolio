@@ -2,7 +2,7 @@ const island=(()=>{
  const T=THREE,canvas=$('#world'),info=$('#explore'),labels=[...document.querySelectorAll('.gate')],star=$('#star')
  const spots=[[0,1.85,-7.23],[-9.08,1.06,-2.13],[9.08,1.06,-2.13],[-7.37,.04,6.51],[7.37,.04,6.51]].map(p=>new T.Vector3(...p))
  const angles=[0,.23,-.23,.16,-.16]
- let life,world,planet,visitor,haze,renderer,focus=-1,touring=false,width,height,then=0,dirty=true
+ let life,world,planet,visitor,pose,haze,shadow,snowPath,renderer,focus=-1,touring=false,width,height,then=0,dirty=true
  const camera=new T.PerspectiveCamera(23,1,.09,320),scene=new T.Scene(),ray=new T.Raycaster()
  const center=new T.Vector3(0,0.74,0),goal=center.clone(),v=new T.Vector3()
  const pointers=new Map()
@@ -14,19 +14,32 @@ const island=(()=>{
   renderer.setSize(width,height,false);camera.updateProjectionMatrix()
   dirty=true
  }
- function zoomBy(f){
-  scale=clamp(scale*f,.64,6.5)
+ let portrait=false
+ const plaza=center.clone()
+ function zoomBy(f,x,y){
+  if(f>1&&focus<0&&!portrait&&x!==undefined){
+   const r=canvas.getBoundingClientRect()
+   v.copy(visitor.position);v.y=1.37;v.project(camera)
+   const radius=Math.max(28,1.6*zoom*Math.min(height/20.4,width/31.8))
+   portrait=v.z<1&&Math.hypot(x-r.left-width*(1+v.x)/2,y-r.top-height*(1-v.y)/2)<radius
+  }
+  scale=clamp(scale*f,.64,portrait&&width>height?5.5:6.5)
+  if(portrait){
+   v.copy(visitor.position);v.y=1.235
+   goal.lerpVectors(plaza,v,T.MathUtils.smoothstep(scale,1,2.75))
+   if(scale<=1)portrait=false
+  }
   dirty=true
  }
  function reset(){
-  touring=false;focus=-1;goal.set(0,0.74,0);az=0;el=.426;scale=1
+  portrait=false;touring=false;focus=-1;goal.copy(plaza);az=0;el=.426;scale=1
   yaw= Math.atan2(Math.sin(yaw),Math.cos(yaw))
   info.hidden=true;home.classList.remove('inside')
   dirty=true
  }
  function visit(i,tour=false,step=0){
   if(!world){if(!tour)project(hallItems(i)[0].id);return}
-  focus=i;touring=tour
+  portrait=false;focus=i;touring=tour
   goal.copy(spots[i]);goal.y+=tour?.32:1.19
   az=angles[i]+(tour?step===0?-.25:.22:.086)
   yaw=az+Math.atan2(Math.sin(yaw-az),Math.cos(yaw-az))
@@ -82,7 +95,7 @@ const island=(()=>{
   $('#zoomOut').onclick=()=>zoomBy(1/1.24)
   $('#reset').onclick=reset
   $('#names').onclick=()=>home.classList.toggle('clean')
-  canvas.onwheel=e=>{e.preventDefault();zoomBy(Math.exp(-clamp(e.deltaY,-130,130)*.0017))}
+  canvas.onwheel=e=>{e.preventDefault();zoomBy(Math.exp(-clamp(e.deltaY,-130,130)*.0017),e.clientX,e.clientY)}
   let moved=0
   const gap=()=>{const [a,b]=[...pointers.values()];return Math.hypot(a.x-b.x,a.y-b.y)}
   canvas.onpointerdown=e=>{
@@ -95,8 +108,12 @@ const island=(()=>{
    if(!p)return
    const g=pointers.size===2?gap():0,dx=e.clientX-p.x,dy=e.clientY-p.y
    p.x=e.clientX;p.y=e.clientY;moved+=Math.abs(dx)+Math.abs(dy)
-   if(g)zoomBy(gap()/g)
+   if(g){
+    const [a,b]=pointers.values()
+    zoomBy(gap()/g,(a.x+b.x)/2,(a.y+b.y)/2)
+   }
    else if(e.shiftKey||e.buttons===2){
+    portrait=false
     const f=30/width/scale
     goal.x-=f*(dx*Math.cos(az)+dy*Math.sin(az))
     goal.z-=f*(-dx*Math.sin(az)+dy*Math.cos(az))
@@ -136,6 +153,10 @@ const island=(()=>{
   }
   haze.visible=!isolated
   life.update(t*.001,isolated?focus:-1)
+  if(!isolated){
+   shadow.position.y=snowPath.visible?Math.max(.009,snowPath.position.y+.054):.009
+   pose(t*.001,portrait)
+  }
   projectLabels()
   renderer.render(scene,camera)
  }
@@ -148,6 +169,12 @@ const island=(()=>{
   for(const [i,a] of [[0,1],[.18,.89],[.42,.54],[.74,.15],[1,0]])r.addColorStop(i,'rgba(255,255,255,'+a+')')
   ctx.fillStyle=r;ctx.fillRect(0,0,128,128)
   const tex=new T.CanvasTexture(paper)
+  snowPath=world.getObjectByName('WinterPark')
+  shadow=new T.Mesh(new T.PlaneGeometry(1.32,.98),new T.MeshBasicMaterial({map:tex,color:0x462438,transparent:true,depthWrite:false,opacity:.49}))
+  shadow.rotation.x=-Math.PI/2
+  shadow.position.set(visitor.position.x,.009,visitor.position.z)
+  shadow.renderOrder=1
+  haze.add(shadow)
   function mist(x,y,z,w,h,c,opacity,glow=false){
    const s=new T.Sprite(new T.SpriteMaterial({map:tex,transparent:true,depthWrite:false,color:c,opacity,toneMapped:false,blending:glow?T.AdditiveBlending:T.NormalBlending}))
    s.position.set(x,y,z);s.scale.set(w,h,1)
@@ -191,6 +218,7 @@ const island=(()=>{
   scene.add(world)
   planet=world.getObjectByName('Orrery')
   visitor=world.getObjectByName('Visitor')
+  pose=animateVisitor(T,visitor)
   atmosphere()
   world.traverse(m=>{
    if(!m.isMesh)return
@@ -225,3 +253,56 @@ const island=(()=>{
  }
  return {reset,visit,exhibitModel,artwork:name=>life?.artwork(name)}
 })()
+
+// The visitor stays on the promenade. Alternate planted feet while turning to greet the viewer.
+function animateVisitor(T,root){
+ const node=name=>root.getObjectByName(name)
+ const head=node('Head'),eyes=node('Eyes'),blink=node('Blink'),skirt=node('Skirts'),hair=node('Tresses')
+ const sides=['L','R'].map((id,i)=>({
+  sign:i*2-1,arm:node('Sleeve'+id),elbow:node('Forearm'+id),
+  hand:node('Hand'+id),boot:node('Boot'+id),tail:node('Tail'+id)
+ }))
+ const {sin,cos,PI}=Math,{smoothstep,clamp}=T.MathUtils
+ const reduced=matchMedia('(prefers-reduced-motion: reduce)')
+ let elapsed=0,last,phase=0,closeUp=false
+ return (now,portrait)=>{
+  const dt=last===undefined||reduced.matches?0:Math.min(now-last,.35)
+  elapsed+=dt
+  last=now
+  if(portrait&&!closeUp&&phase>6.85)phase=0
+  closeUp=portrait
+  phase=reduced.matches?0:(phase+dt)%19
+  const t=reduced.matches?0:elapsed
+  const greet=(start,end,delay=0)=>smoothstep(phase,start+delay,end+delay)-smoothstep(phase,5.3+delay,6.85+delay)
+  const turn=greet(.72,2.26),wave=smoothstep(phase,2,2.67)-smoothstep(phase,4.4,5.16)
+  const lead=greet(.72,2.26,-.17)-turn,swing=sin(phase*8)*wave
+  const step=7*clamp((phase-.72)/1.54,0,1)-7*clamp((phase-5.3)/1.55,0,1)
+  const angle=2.97*turn
+  root.rotation.y=angle
+  root.position.y=.008*(1-cos(t*2.4))+.012*sin(PI*step)**2
+  head.rotation.set(.055+.22*turn+.035*sin(2*t)+.055*swing,.18*turn+1.9*lead+.19*sin(t*1.35)*(1-wave),.046*sin(t*1.9)-.117*wave,'YXZ')
+  const closed=Math.min(Math.abs(phase-3.67),Math.abs(phase-4.01),Math.abs(t%4.74-1.35))<.078
+  eyes.visible=!closed;blink.visible=closed
+  blink.scale.setScalar(1)
+  skirt.rotation.y=-1.47*lead+.052*sin(t*1.9)
+  skirt.rotation.z=.032*sin(t*2.38)+.14*lead
+  hair.rotation.y=-1.3*lead+.055*sin(t*1.65)
+  hair.rotation.z=.046*sin(2.38*t-.45)
+  for(const {sign:s,arm,elbow,hand,boot,tail} of sides){
+   const lift=s>0?wave:0
+   arm.rotation.z=s*(.13+.05*sin(2.3*t+s)+.33*Math.abs(lead)+.95*lift+.052*swing*lift)
+   arm.rotation.x=.074*cos(t*2.38+s)+.23*lift
+   arm.rotation.y=.36*lift
+   elbow.rotation.z=1.59*lift+.21*swing*lift
+   hand.rotation.z=.31*swing*lift
+   tail.rotation.z=.08*sin(t*2.38+s*.63)+.53*lead
+   tail.rotation.x=-.044-.037*sin(t*2.38-.4)
+   const i=Math.min(6,Math.floor(step)),u=step-i
+   const moving=(i%2===0)===(s>0)
+   const planted=moving?Math.max(0,i-1)+(i===0||i===6?1:2)*smoothstep(u,0,1):i
+   const twist=2.97*smoothstep(planted,0,6)-angle
+   boot.rotation.y=twist-s*.095
+   boot.position.set(.125*s*cos(twist),.81-root.position.y+(moving?.089*sin(PI*u)**2:0),-.125*s*sin(twist))
+  }
+ }
+}
