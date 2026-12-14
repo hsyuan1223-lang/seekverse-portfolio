@@ -2,11 +2,13 @@
 <html lang="zh-CN"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>寻境 SEEKVERSE · 何思源个人作品集</title>
-<link rel="icon" href="data:,"><link rel="stylesheet" href="style.css?v=ming">
+<link rel="icon" href="data:,"><link rel="stylesheet" href="style.css?v=speed1">
+<link rel="preload" as="image" href="assets/island-preview.webp">
+<link rel="preload" as="script" href="assets/world.js?v=speed1">
 <script src="assets/icons.js"></script><script src="projects.js?v=ming"></script><script src="sales.js"></script>
 </head><body>
 <main id="home">
-<div class="land"><canvas id="world" aria-label="寻境三维浮岛，拖动旋转，滚轮缩放"></canvas><span id="loading">正在打开寻境…</span></div>
+<div class="land"><canvas id="world" aria-label="寻境三维浮岛，拖动旋转，滚轮缩放"></canvas><span id="loading" role="status">正在加载 3D 场景 · 可先阅读简历</span></div>
 <button id="star" data-page="about" aria-label="中央个人档案馆"></button>
 <div id="explore" hidden></div>
 <div class="tools"><button id="names" title="显示或隐藏馆名" aria-label="显示或隐藏馆名"><i data-i="Files"></i></button><button id="zoomIn" aria-label="放大">＋</button><button id="zoomOut" aria-label="缩小">−</button><button id="reset" title="回到全景" aria-label="回到全景"><i data-i="RotateCcw"></i></button></div>
@@ -31,5 +33,5 @@
 </main>
 <dialog id="panel"><div id="content"></div></dialog>
 <dialog id="photo"><button aria-label="关闭图片" data-hide><i data-i="X"></i></button><img alt="项目原始材料"></dialog>
-<script src="assets/three.min.js"></script><script src="assets/GLTFLoader.js"></script><script src="stage.js"></script><script src="app.js?v=ming"></script><script src="island-life.js"></script><script src="walk.js?v=visitor2"></script><script src="assets/world.js?v=visitor2"></script>
+<script src="assets/three.min.js"></script><script src="assets/GLTFLoader.js"></script><script src="stage.js"></script><script src="app.js?v=ming"></script><script src="island-life.js"></script><script src="assets/meshopt_decoder.js"></script><script src="walk.js?v=speed1"></script>
 </body></html>

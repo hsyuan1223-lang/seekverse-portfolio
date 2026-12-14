@@ -197,6 +197,13 @@ const island=(()=>{
   })
  }
  async function start(){
+  const bundle=new Promise((resolve,reject)=>{
+   const script=document.createElement('script')
+   script.src='assets/world.js?v=speed1'
+   script.onload=resolve
+   script.onerror=reject
+   document.head.append(script)
+  })
   renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:'high-performance'})
   renderer.setPixelRatio(Math.min(Math.max(devicePixelRatio,1.2),1.8))
   renderer.outputEncoding=T.sRGBEncoding
@@ -211,10 +218,17 @@ const island=(()=>{
   const rim=new T.DirectionalLight(0xffbbcb,.5)
   rim.position.set(-6,6,-10)
   scene.add(new T.HemisphereLight(0xffeffc,0xcabbef,.61),sun,rim)
-  const raw=Uint8Array.from(atob(window.islandGLB),c=>c.charCodeAt(0))
+  await bundle
+  let raw
+  if(Uint8Array.fromBase64)raw=Uint8Array.fromBase64(window.islandGLB)
+  else{
+   const decoded=atob(window.islandGLB)
+   raw=new Uint8Array(decoded.length)
+   for(let i=0;i<decoded.length;i++)raw[i]=decoded.charCodeAt(i)
+  }
   delete window.islandGLB
   const ab=await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
-  world=await new Promise((ok,fail)=>new T.GLTFLoader().parse(ab,'',g=>ok(g.scene),fail))
+  world=await new Promise((ok,fail)=>new T.GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parse(ab,'',g=>ok(g.scene),fail))
   scene.add(world)
   planet=world.getObjectByName('Orrery')
   visitor=world.getObjectByName('Visitor')
