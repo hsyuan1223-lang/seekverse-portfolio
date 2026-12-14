@@ -159,11 +159,13 @@ function project(id){
    <div class="lead"><b>${question}</b><p>${p.role}</p></div>
    ${p.metrics.length?`<div class="metrics">${p.metrics.map(m=>{let [n,label]=m.split('｜');return '<div><b>'+n+'</b><small class="note">'+label+'</small></div>'}).join('')}</div>`:''}
    ${p.id==='snacks'?'<button class="action" data-img="snacks-national.jpg">全国总决赛一等奖 · 查看证书</button>':''}${external(p)}
+   ${id==='ming'?`<h3>第二章 · 京师烟火　实机截图</h3>
+    <div class="gallery"><button class="thumb gameplay" data-img="${p.images[0]}" aria-label="放大查看京师烟火实机截图"><img src="assets/${p.images[0]}" alt="红衣角色站在京师街市，前方是灯楼，两侧是瓷器铺和染坊">${icon('ZoomIn')}</button></div>`:''}
    ${step?`<h3>${p.question}</h3><p>${p.background}</p>`:''}
    <h3>${p.status==='在研'?'研究设计':'分析与取舍'}</h3><p>${step?'':p.background}${p.method}</p>
    <h3>${p.status==='在研'?'研究进度':'项目产出'}</h3><p>${p.result}</p>
    <p class="source">${p.source}</p>
-   ${reports(p)}${p.id==='snacks'?'':p.awards.map(cert).join('')}${widget(id)}${gallery(p.images)}
+   ${reports(p)}${p.id==='snacks'?'':p.awards.map(cert).join('')}${widget(id)}${gallery(id==='ming'?p.images.slice(1):p.images)}
    <h3>我的复盘</h3><p>${p.review}</p>
    <div class="tags">${p.tags.map(t=>'<span class="tag">'+t+'</span>').join('')}</div>
    ${related[id]?'<h3>关联作品</h3>'+row(projects[related[id]]):''}${p.hall===2?guide:''}</article></div>`,true)
