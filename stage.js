@@ -1,7 +1,20 @@
+// The island and the Ming exhibits share the same compressed, offline-capable format.
+async function decodeScene(data){
+  let raw
+  if(Uint8Array.fromBase64)raw=Uint8Array.fromBase64(data)
+  else{
+    const decoded=atob(data)
+    raw=new Uint8Array(decoded.length)
+    for(let i=0;i<decoded.length;i++)raw[i]=decoded.charCodeAt(i)
+  }
+  const ab=await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
+  return new Promise((ok,fail)=>new THREE.GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parse(ab,'',g=>ok(g.scene),fail))
+}
+
 // A single renderer is reused as the visitor moves between galleries.
 const stage=(()=>{
   const T=THREE,cream=0xfff4e1,gold=0xf4bb68,ink=0x353252,pink=0xf49093,lilac=0xb29cde,blue=0x76cfea
-  let renderer,scene,camera,stand,item,host,frame,observer,loadModels,turn,tilt,distance
+  let dirty,renderer,scene,camera,stand,item,host,frame,observer,loadModels,turn,tilt,distance
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
   function add(parent,geometry,color,x,y,z){
     const obj=new T.Mesh(geometry,new T.MeshStandardMaterial({color:new T.Color(color).convertSRGBToLinear(),roughness:.39,metalness:color===gold?.46:.09}))
@@ -170,15 +183,10 @@ const stage=(()=>{
   }
   async function mingModels(group){
     try{
-      if(!loadModels)loadModels=Promise.all(['DRACOLoader','models'].map(script)).then(async()=>{
-        const draco=new T.DRACOLoader().setDecoderConfig({type:'js'}).setWorkerLimit(2)
-        draco._loadLibrary=()=>Promise.resolve(atob(window.decoder))
-        const loader=new T.GLTFLoader().setDRACOLoader(draco)
-        const models=await Promise.all([window.bank,window.court].map(data=>new Promise((ok,fail)=>{
-          loader.parse(Uint8Array.from(atob(data),c=>c.charCodeAt(0)).buffer,'',g=>ok(g.scene),fail)
-        })))
-        draco.dispose()
-        return models
+      if(!loadModels)loadModels=script('miniatures').then(()=>{
+        const data=window.mingGLB
+        delete window.mingGLB
+        return Promise.all(data.map(decodeScene))
       })
       const models=await loadModels
       if(group!==item)return
@@ -191,6 +199,7 @@ const stage=(()=>{
         obj.traverse(m=>{if(m.isMesh)m.castShadow=m.receiveShadow=true})
         group.add(obj)
       })
+      dirty=true
       host.dataset.models='loaded'
     }catch(e){console.error(e);if(group===item)host.innerHTML='<img style="width:100%;height:100%;object-fit:contain" src="assets/inside.jpg" alt="广源钱庄内景">'}
   }
@@ -200,6 +209,7 @@ const stage=(()=>{
     if(scene){
       item=null
       scene.traverse(o=>{
+        if(o.isLight)o.shadow?.map?.dispose()
         if(o.isMesh && !o.isSkinnedMesh && o.userData.local){
           o.geometry.dispose()
           o.material.dispose()
@@ -257,11 +267,13 @@ const stage=(()=>{
     let magnify=1
     host.onwheel=e=>{
       e.preventDefault()
+      dirty=true
       magnify=T.MathUtils.clamp(magnify*Math.exp(-e.deltaY*.0015),.8,2.85)
     }
     function size(){
       const w=host.clientWidth,h=host.clientHeight
       if(!w||!h)return
+      dirty=true
       renderer.setSize(w,h,false)
       camera.aspect=w/h;camera.updateProjectionMatrix()
       distance=Math.max(7.28,7.44/camera.aspect)
@@ -277,6 +289,7 @@ const stage=(()=>{
     const pointers=new Map()
     let still=false
     host.onpointerdown=e=>{
+      if(!still)turn=stand.rotation.y
       still=true
       pointers.set(e.pointerId,new T.Vector2(e.clientX,e.clientY))
       host.setPointerCapture(e.pointerId)
@@ -284,6 +297,7 @@ const stage=(()=>{
     host.onpointermove=e=>{
       const point=pointers.get(e.pointerId)
       if(!point)return
+      dirty=true
       const next=new T.Vector2(e.clientX,e.clientY)
       if(pointers.size===2){
         const other=[...pointers.values()].find(p=>p!==point)
@@ -294,13 +308,16 @@ const stage=(()=>{
       point.copy(next)
     }
     host.onlostpointercapture=e=>pointers.delete(e.pointerId)
+    let last=0
     function draw(t){
+      frame=requestAnimationFrame(draw)
+      if(photo.open||document.hidden||(!dirty&&(still||reduced||t-last<30)))return
+      last=t;dirty=false
       stand.rotation.y=turn+(reduced||still?0:Math.sin(t*.0005)*.22)
       camera.zoom=magnify;camera.updateProjectionMatrix()
       camera.position.set(0,.85+distance*Math.sin(tilt),distance*Math.cos(tilt))
       camera.lookAt(0,.85,0)
       renderer.render(scene,camera)
-      frame=requestAnimationFrame(draw)
     }
     frame=requestAnimationFrame(draw)
   }

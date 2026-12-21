@@ -8,10 +8,13 @@ const island=(()=>{
  const pointers=new Map()
  let yaw=0,pitch=.426,zoom=1,az=yaw,el=pitch,scale=zoom
  const clamp=T.MathUtils.clamp
+ let fullRatio,moveRatio,visibleHall=-2
  function resize(){
   width=canvas.clientWidth;height=canvas.clientHeight
   camera.aspect=width/height
-  renderer.setSize(width,height,false);camera.updateProjectionMatrix()
+  camera.updateProjectionMatrix()
+  fullRatio=clamp(devicePixelRatio,1.2,1.8)
+  moveRatio=width*height*fullRatio**2>2400000?Math.sqrt(1800000/(width*height)):fullRatio
   dirty=true
  }
  let portrait=false
@@ -54,14 +57,16 @@ const island=(()=>{
   $('#back').onclick=reset;$('#next').onclick=()=>visit((i+1)%5)
  }
  function projectLabels(){
-  if(home.classList.contains('inside'))return
+  if(home.classList.contains('inside')||home.classList.contains('clean'))return
+  const sizes=labels.map(b=>[b.offsetWidth,b.offsetHeight])
   const rects=[]
   labels.forEach((b,i)=>{
    v.copy(spots[i]);v.y+=[5.9,4.88,4.99,4.83,4.32][i]
    v.project(camera)
-   const x=clamp((1+v.x)*width/2,b.offsetWidth/2+4,width-b.offsetWidth/2-4)
+   const [w,h]=sizes[i]
+   const x=clamp((1+v.x)*width/2,w/2+4,width-w/2-4)
    let y=(1-v.y)*height/2
-   for(const r of rects)if(Math.abs(x-r.x)<b.offsetWidth&&Math.abs(y-r.y)<b.offsetHeight+5)y=r.y+b.offsetHeight+6
+   for(const r of rects)if(Math.abs(x-r.x)<w&&Math.abs(y-r.y)<h+5)y=r.y+h+6
    rects.push({x,y})
    b.style.left=x+'px';b.style.top=y+'px'
    b.style.visibility=v.z>1||Math.abs(v.x)>1.04||y<6||y>height*.86?'hidden':''
@@ -94,7 +99,7 @@ const island=(()=>{
   $('#zoomIn').onclick=()=>zoomBy(1.24)
   $('#zoomOut').onclick=()=>zoomBy(1/1.24)
   $('#reset').onclick=reset
-  $('#names').onclick=()=>home.classList.toggle('clean')
+  $('#names').onclick=()=>{home.classList.toggle('clean');dirty=true}
   canvas.onwheel=e=>{e.preventDefault();zoomBy(Math.exp(-clamp(e.deltaY,-130,130)*.0017),e.clientX,e.clientY)}
   let moved=0
   const gap=()=>{const [a,b]=[...pointers.values()];return Math.hypot(a.x-b.x,a.y-b.y)}
@@ -135,8 +140,12 @@ const island=(()=>{
   if(!world||panel.open||photo.open||document.hidden)return
   const dt=Math.min(.08,(t-then)*.001)
   const active=Math.abs(az-yaw)+Math.abs(el-pitch)+Math.abs(zoom-scale)+center.distanceTo(goal)>.0003
-  if(!active&&!dirty&&(dt<.029||focus>=0&&life.idle(t*.001)))return
-  
+  // Reduce fill cost only while the camera moves. Restore detail even if the hall stops animating.
+  const ratio=active?moveRatio:fullRatio
+  const resizeBuffer=canvas.width!==Math.floor(width*ratio)||canvas.height!==Math.floor(height*ratio)
+  if(!active&&!dirty&&!resizeBuffer&&(dt<.029||focus>=0&&life.idle(t*.001)))return
+  if(resizeBuffer)renderer.setDrawingBufferSize(width,height,ratio)
+  const moved=active||dirty
   then=t;dirty=false
   const f=1-Math.exp(-dt*10)
   yaw+=(az-yaw)*f;pitch+=(el-pitch)*f;zoom+=(scale-zoom)*f
@@ -146,18 +155,22 @@ const island=(()=>{
   camera.lookAt(center);camera.updateMatrixWorld()
   planet.rotation.y=t*.00024
   const isolated=focus>=0&&zoom>1.58
-  for(const obj of world.children){
-   if(obj.name.startsWith('Winter'))continue
-   const match=obj.name.match(/^(Hall|Cliffs|Garden)([0-4])/)
-   obj.visible=!isolated||!!(match&&+match[2]===focus)
+  const hall=isolated?focus:-1
+  if(hall!==visibleHall){
+   for(const obj of world.children){
+    if(obj.name.startsWith('Winter'))continue
+    const match=obj.name.match(/^(Hall|Cliffs|Garden)([0-4])/)
+    obj.visible=!isolated||!!(match&&+match[2]===focus)
+   }
+   visibleHall=hall
+   haze.visible=!isolated
   }
-  haze.visible=!isolated
-  life.update(t*.001,isolated?focus:-1)
+  life.update(t*.001,hall)
   if(!isolated){
    shadow.position.y=snowPath.visible?Math.max(.009,snowPath.position.y+.054):.009
    pose(t*.001,portrait)
   }
-  projectLabels()
+  if(moved)projectLabels()
   renderer.render(scene,camera)
  }
  function atmosphere(){
@@ -199,13 +212,12 @@ const island=(()=>{
  async function start(){
   const bundle=new Promise((resolve,reject)=>{
    const script=document.createElement('script')
-   script.src='assets/world.js?v=speed1'
+   script.src='assets/world.js?v=render1'
    script.onload=resolve
    script.onerror=reject
    document.head.append(script)
   })
   renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:'high-performance'})
-  renderer.setPixelRatio(Math.min(Math.max(devicePixelRatio,1.2),1.8))
   renderer.outputEncoding=T.sRGBEncoding
   renderer.toneMapping=T.ACESFilmicToneMapping
   renderer.toneMappingExposure=.89
@@ -219,16 +231,9 @@ const island=(()=>{
   rim.position.set(-6,6,-10)
   scene.add(new T.HemisphereLight(0xffeffc,0xcabbef,.61),sun,rim)
   await bundle
-  let raw
-  if(Uint8Array.fromBase64)raw=Uint8Array.fromBase64(window.islandGLB)
-  else{
-   const decoded=atob(window.islandGLB)
-   raw=new Uint8Array(decoded.length)
-   for(let i=0;i<decoded.length;i++)raw[i]=decoded.charCodeAt(i)
-  }
+  const bundleData=window.islandGLB
   delete window.islandGLB
-  const ab=await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
-  world=await new Promise((ok,fail)=>new T.GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parse(ab,'',g=>ok(g.scene),fail))
+  world=await decodeScene(bundleData)
   scene.add(world)
   planet=world.getObjectByName('Orrery')
   visitor=world.getObjectByName('Visitor')
@@ -254,7 +259,7 @@ const island=(()=>{
   renderer.shadowMap.needsUpdate=true
   controls();new ResizeObserver(resize).observe(canvas);resize()
   draw(performance.now())
-  $('#loading').remove();home.classList.add('loaded')
+  $('#loading').remove();home.classList.add('loaded');dirty=true
  }
  window.addEventListener('DOMContentLoaded',()=>start().catch(err=>{
   console.error(err)

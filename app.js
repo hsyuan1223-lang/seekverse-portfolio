@@ -7,7 +7,7 @@ const pool=Object.values(projects)
 const hallItems=i=>pool.filter(p=>p.hall===i)
 const email='<a class="action" href="mailto:2649149387@qq.com">'+icon('Mail')+'2649149387@qq.com</a>'
 const info='<b>长江大学　计算机科学与技术</b><p>本科　2024.09 — 2028.06<br>GPA 3.94 / 5.0　专业前 10%　CET-6</p>'
-const gallery=files=>files.length?`<div class="gallery">${files.map((file,i)=>`<button class="thumb" data-img="${file}" aria-label="查看作品图 ${i+1}"><img src="assets/${file}" alt="作品截图 ${i+1}">${icon('ZoomIn')}</button>`).join('')}</div>`:''
+const gallery=files=>files.length?`<div class="gallery">${files.map((file,i)=>`<button class="thumb" data-img="${file}" aria-label="查看作品图 ${i+1}"><img loading="lazy" decoding="async" fetchpriority="low" src="assets/previews/${file}.webp" alt="作品截图 ${i+1}">${icon('ZoomIn')}</button>`).join('')}</div>`:''
 const row=(p,sub)=>`<button data-id="${p.id}" class="row">${icon(halls[p.hall][2])}<span><b>${p.name}</b><small>${sub||p.question}</small></span>${icon('ChevronRight')}</button>`
 const cert=a=>`<button class="row accolade" data-img="${a[3]}"><img src="assets/thumbs/${a[3]}.webp" alt="获奖证书"><span>${a[1]}<small>${a[0]}　查看证书</small></span><strong>${icon("Trophy")} ${a[2]}</strong></button>`
 const reports=p=>p.evidence.map(file=>`<button class="action" data-img="${file}">${icon('FileText')} 报告 · 第 ${file.match(/\d+/)[0]} 页</button>`).join('')
@@ -174,7 +174,7 @@ function caseVisual(p){
     ${file?`<button data-img="${file}">查看项目原页 ${icon('ZoomIn')}</button>`:''}</div>`
   }
   const image=p.id==='bi'?'categories.png':p.images[0]
-  return `<button class="showcase" data-img="${image}"><img src="assets/${image}" alt="${p.name}"><span>${icon('ZoomIn')} ${p.id==='bi'?'六平台样本对比 · 独立演示':'放大查看作品'}</span></button>`
+  return `<button class="showcase" data-img="${image}"><img decoding="async" src="assets/previews/${image}.webp" alt="${p.name}"><span>${icon('ZoomIn')} ${p.id==='bi'?'六平台样本对比 · 独立演示':'放大查看作品'}</span></button>`
 }
 function project(id){
   const p=projects[id],h=halls[p.hall]
@@ -196,7 +196,7 @@ function project(id){
      return `<div><b>${value.replace(/([一-龥]+)/g,'<span>$1</span>')}</b><small class="note">${label}</small></div>`
    }).join('')}</div>`:''}
    ${id==='ming'?`<h3>第二章 · 京师烟火　实机截图</h3>
-    <div class="gallery"><button class="thumb gameplay" data-img="${p.images[0]}" aria-label="放大查看京师烟火实机截图"><img src="assets/${p.images[0]}" alt="红衣角色站在京师街市，前方是灯楼，两侧是瓷器铺和染坊">${icon('ZoomIn')}</button></div>`:''}
+    <div class="gallery"><button class="thumb gameplay" data-img="${p.images[0]}" aria-label="放大查看京师烟火实机截图"><img width="1440" height="776" fetchpriority="high" decoding="async" src="assets/previews/${p.images[0]}.webp" alt="红衣角色站在京师街市，前方是灯楼，两侧是瓷器铺和染坊">${icon('ZoomIn')}</button></div>`:''}
    ${step?`<h3>${p.question}</h3><p>${p.background}</p>`:''}
    <h3>${p.status==='在研'?'研究设计':'分析与取舍'}</h3><p>${step?'':p.background}${p.method}</p>
    ${model?'':caseVisual(p)}
@@ -257,9 +257,21 @@ function updateTour(){
 }
 panel.addEventListener('close',()=>{stage.stop();origin=''})
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#tour'))endTour()})
-function showArt(file){
-  const img=photo.querySelector('img')
-  img.className='';img.src='assets/'+file;photo.showModal();photo.scrollTo(0,0)
+function showArt(file,preview){
+  const full=new Image()
+  full.alt='项目原始材料'
+  const first=preview?.naturalWidth?new Image():full
+  if(first!==full){
+    first.alt=preview.alt
+    first.src=preview.currentSrc
+    full.onload=()=>{
+      full.className=first.className
+      first.replaceWith(full)
+    }
+  }
+  photo.querySelector('img').replaceWith(first)
+  full.src='assets/'+file
+  photo.showModal();photo.scrollTo(0,0)
 }
 document.addEventListener('click',e=>{
   if(e.target===photo.querySelector('img')){e.target.classList.toggle('full');return}
@@ -269,7 +281,7 @@ document.addEventListener('click',e=>{
   const d=button.dataset
   if('close'in d)panel.close()
   if('hide'in d)photo.close()
-  if(d.img)showArt(d.img)
+  if(d.img)showArt(d.img,button.querySelector('img'))
   if(d.query){$('#ask').value=d.query;$('#ask').dispatchEvent(new Event('input',{bubbles:true}));$('#ask').scrollIntoView({block:'center'})}
   if(d.page)page(d.page)
   if(d.route!=null){route=+d.route;page('routes')}
