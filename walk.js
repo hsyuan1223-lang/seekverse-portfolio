@@ -50,6 +50,7 @@ const island=(()=>{
   scale=(i===0?2.32:2.69)*(width/height>2?.8:1)
   home.classList.add('inside')
   if(tour){info.hidden=true;return}
+  if(i===3)stage.prepareMing()
   const [name,en,symbol]=halls[i]
   info.innerHTML=`<div><button id="back" aria-label="返回全景">${icon('ChevronLeft')} 全景</button><b>${icon(symbol)} ${name}</b><button id="next">下一馆 ${icon('ChevronRight')}</button></div><div class="stops">${hallItems(i).map((p,j)=>`<button data-id="${p.id}"><small>${j?'0'+(j+1):'推荐'}</small>${p.name}</button>`).join('')}</div>`
   info.hidden=false
@@ -68,11 +69,11 @@ const island=(()=>{
    let y=(1-v.y)*height/2
    for(const r of rects)if(Math.abs(x-r.x)<w&&Math.abs(y-r.y)<h+5)y=r.y+h+6
    rects.push({x,y})
-   b.style.left=x+'px';b.style.top=y+'px'
+   b.style.translate=x+'px '+y+'px'
    b.style.visibility=v.z>1||Math.abs(v.x)>1.04||y<6||y>height*.86?'hidden':''
   })
   v.set(0,2.29,1.76).project(camera)
-  star.style.left=(1+v.x)*50+'%';star.style.top=(1-v.y)*50+'%'
+  star.style.translate=(1+v.x)*width/2+'px '+(1-v.y)*height/2+'px'
  }
  function pick(e){
   const r=canvas.getBoundingClientRect()

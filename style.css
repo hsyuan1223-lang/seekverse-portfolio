@@ -62,6 +62,8 @@ h1{font-size:clamp(21px,2.2vw,29px);line-height:1.45;margin:.35em 0 .5em}
 .tabs{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}
 #viewport{flex:1;min-height:0;position:relative;touch-action:none;cursor:grab;overflow:hidden}
 #viewport:active{cursor:grabbing}
+#viewport[data-models="loading"]{background:url(assets/ming-stage.webp) center/contain no-repeat;cursor:progress}
+#viewport[data-models="loading"] canvas{visibility:hidden}
 #viewport canvas{width:100%;height:100%;display:block}
 .gallery{display:flex;gap:10px;flex-wrap:wrap;margin:16px 0}
 .tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:18px}
@@ -134,7 +136,7 @@ header{pointer-events:none;top:3%;font-size:.89em}
 #loading{position:absolute;left:50%;bottom:14%;transform:translateX(-50%);width:max-content;max-width:85vw;font-size:13px;text-align:center;background:#342849d9;padding:8px 16px;border-radius:30px}
 #home:not(.loaded) [data-tour]{display:none}
 @media(max-width:800px) and (orientation:portrait){#loading{bottom:24%;font-size:12px}}
-#star,.gate{position:absolute;transform:translate(-50%,-50%);white-space:nowrap}
+#star,.gate{position:absolute;left:0;top:0;transform:translate(-50%,-50%);white-space:nowrap}
 #star{width:8%;height:14%;border-radius:60%;pointer-events:none}
 .gate{padding:.56em 1.08em;letter-spacing:.09em;font-weight:600;font-size:1.05em;background:linear-gradient(150deg,#3b294ce8,#714553e3);border:1px solid #ffedbf;border-radius:1.6em;box-shadow:inset 0 0 9px #ffb07369,0 3px 12px #3924525c;backdrop-filter:blur(12px);transition:background .18s}
 .gate:after{position:absolute;content:"";bottom:-5px;background:#ffe6a4;width:8px;height:8px;transform:rotate(45deg);box-shadow:0 0 10px #ffeeb7}

@@ -181,14 +181,27 @@ const stage=(()=>{
       document.head.append(tag)
     })
   }
+  function loadMing(){
+    if(!loadModels)loadModels=script('miniatures').then(()=>{
+      const data=window.mingGLB
+      delete window.mingGLB
+      return Promise.all(data.map(decodeScene))
+    }).catch(error=>{
+      loadModels=null
+      throw error
+    })
+    return loadModels
+  }
+  function prepareMing(){
+    const connection=navigator.connection
+    if(connection?.saveData||connection?.effectiveType?.includes('2g'))return
+    // Retry a failed preload when the exhibit opens.
+    loadMing().catch(()=>{})
+  }
   async function mingModels(group){
+    host.dataset.models='loading'
     try{
-      if(!loadModels)loadModels=script('miniatures').then(()=>{
-        const data=window.mingGLB
-        delete window.mingGLB
-        return Promise.all(data.map(decodeScene))
-      })
-      const models=await loadModels
+      const models=await loadMing()
       if(group!==item)return
       models.forEach((model,i)=>{
         const obj=model.clone()
@@ -201,7 +214,12 @@ const stage=(()=>{
       })
       dirty=true
       host.dataset.models='loaded'
-    }catch(e){console.error(e);if(group===item)host.innerHTML='<img style="width:100%;height:100%;object-fit:contain" src="assets/inside.jpg" alt="广源钱庄内景">'}
+    }catch(e){
+      console.error(e)
+      if(group!==item)return
+      host.dataset.models='fallback'
+      host.innerHTML='<img style="width:100%;height:100%;object-fit:contain" src="assets/previews/inside.jpg.webp" alt="广源钱庄内景">'
+    }
   }
   function stop(){
     cancelAnimationFrame(frame)
@@ -311,7 +329,7 @@ const stage=(()=>{
     let last=0
     function draw(t){
       frame=requestAnimationFrame(draw)
-      if(photo.open||document.hidden||(!dirty&&(still||reduced||t-last<30)))return
+      if(host.dataset.models==='loading'||photo.open||document.hidden||(!dirty&&(still||reduced||t-last<30)))return
       last=t;dirty=false
       stand.rotation.y=turn+(reduced||still?0:Math.sin(t*.0005)*.22)
       camera.zoom=magnify;camera.updateProjectionMatrix()
@@ -321,5 +339,5 @@ const stage=(()=>{
     }
     frame=requestAnimationFrame(draw)
   }
-  return {open,stop}
+  return {open,stop,prepareMing}
 })()
