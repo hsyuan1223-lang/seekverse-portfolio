@@ -182,7 +182,8 @@ const stage=(()=>{
       })
       const models=await loadModels
       if(group!==item)return
-      models.forEach((obj,i)=>{
+      models.forEach((model,i)=>{
+        const obj=model.clone()
         const bounds=new T.Box3().setFromObject(obj),size=bounds.getSize(new T.Vector3()),center=bounds.getCenter(new T.Vector3())
         const scale=i?1.24/size.y:3.1/Math.max(size.x,size.y,size.z)
         obj.scale.setScalar(scale)

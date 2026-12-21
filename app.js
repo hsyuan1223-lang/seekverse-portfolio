@@ -9,16 +9,40 @@ const email='<a class="action" href="mailto:2649149387@qq.com">'+icon('Mail')+'2
 const info='<b>长江大学　计算机科学与技术</b><p>本科　2024.09 — 2028.06<br>GPA 3.94 / 5.0　专业前 10%　CET-6</p>'
 const gallery=files=>files.length?`<div class="gallery">${files.map((file,i)=>`<button class="thumb" data-img="${file}" aria-label="查看作品图 ${i+1}"><img src="assets/${file}" alt="作品截图 ${i+1}">${icon('ZoomIn')}</button>`).join('')}</div>`:''
 const row=(p,sub)=>`<button data-id="${p.id}" class="row">${icon(halls[p.hall][2])}<span><b>${p.name}</b><small>${sub||p.question}</small></span>${icon('ChevronRight')}</button>`
-const cert=a=>`<button class="row" data-img="${a[3]}"><img src="assets/${a[3]}" alt="获奖证书"><span>${a[1]}<small>${a[0]}　查看证书</small></span><strong>${a[2]}</strong></button>`
+const cert=a=>`<button class="row accolade" data-img="${a[3]}"><img src="assets/thumbs/${a[3]}.webp" alt="获奖证书"><span>${a[1]}<small>${a[0]}　查看证书</small></span><strong>${icon("Trophy")} ${a[2]}</strong></button>`
 const reports=p=>p.evidence.map(file=>`<button class="action" data-img="${file}">${icon('FileText')} 报告 · 第 ${file.match(/\d+/)[0]} 页</button>`).join('')
 const external=p=>p.links.map(([title,url])=>`<a href="${url}" class="action primary" target="_blank" rel="noopener noreferrer">${title} ${icon('ArrowUpRight')}</a>`).join('')
 let origin='',route=0
-function show(title,en,body,wide=false){
+const directory=[
+  ['resume','个人简历','FileText','island-preview'],['about','关于我','UserRound','plate-6'],
+  ['cases','代表案例','Compass','plate-0'],['routes','岗位导览','Route','plate-2'],
+  ['awards','荣誉成长','Trophy','plate-5'],['proof','证据库','Files','plate-1'],
+  ['future','工作期待','Telescope','plate-4']
+]
+const plate=file=>`<img class="plate" src="assets/${file}.webp" alt="">`
+function show(title,en,body,exhibit){
   stage.stop()
-  panel.classList.toggle('wide',wide)
-  content.innerHTML=`<div class="top">${wide&&origin?`<button class="round" data-page="${origin}" aria-label="返回">${icon('ChevronLeft')}</button>`:''}<div><small>${en}</small><h2 id="heading">${title}</h2></div><button aria-label="关闭展馆" class="round" data-close>${icon('X')}</button></div>`+(wide?body:'<div class="scroll">'+body+'</div>')
+  const current=directory.find(d=>d[0]===origin)
+  const list=exhibit?exhibit.items:directory.map(([key,label,symbol])=>`<button data-page="${key}" class="${key===origin?'active':''}">${icon(symbol)}${label}</button>`).join('')
+  const metadata=exhibit?exhibit.meta:`${icon(current[2])} 个人作品集 <i></i> ${current[1]}`
+  panel.classList.toggle('wide',!!exhibit)
+  content.innerHTML=`<aside class="studio">
+    <div class="mast"><small>${en}</small><h2 id="heading">${title}</h2></div>
+    <div class="orbit">${exhibit?exhibit.art:plate(current[3])}</div>
+    <div class="listing"><div class="index-title">${exhibit?exhibit.label:'探索寻境'}<i></i>${exhibit?exhibit.counter:'SEEKVERSE'}</div>
+    <div id="items" aria-label="${exhibit?exhibit.label:'作品集目录'}">${list}</div></div>
+  </aside>
+  <div class="paper"><div class="top">
+    ${exhibit&&current?`<button class="return" data-page="${origin}" aria-label="返回">${icon('ChevronLeft')}${current[1]}</button>`:''}
+    <div class="metadata">${metadata}</div>
+    <button aria-label="关闭展馆" class="round" data-close>${icon('X')}</button>
+  </div>
+  ${exhibit?`<article>${body}</article>`:`<div class="scroll">${body}</div>`}
+  </div>`
+  content.scrollTop=0
   panel.setAttribute('aria-labelledby','heading')
   if(!panel.open)panel.showModal()
+  $('#items .active').scrollIntoView({block:'nearest',inline:'center'})
   $('[data-close]').focus({preventScroll:true})
 }
 const profile=`<div class="byline"><img src="assets/face.jpeg" alt="何思源"><div><h1>何思源</h1>${info}</div></div>`
@@ -28,8 +52,16 @@ const highlights=[
  ['pro','判断优惠券能否带来额外订单','我带队比较不同客群的发券效果。在模拟数据中，购买过 3 至 5 次的用户转化率相差 12.34 个百分点，购买 9 次及以上的用户仅相差 2.66 个百分点。'],
  ['shop','把诊断方法做成店长能用的工具','我带队设计经营诊断原型。系统根据订单表里的字段决定能查到哪一步，再给出目标顾客、预算和店员行动清单。']
 ]
-const cases=highlights.map(([id,title,summary],i)=>`<button class="case-row" data-id="${id}"><em>0${i+1}</em><span><small>${projects[id].name}</small><b>${title}</b>${summary}</span>${icon('ChevronRight')}</button>`).join('')
+const cases=highlights.map(([id,title,summary],i)=>`<button class="case-row" data-id="${id}"><img src="assets/case-${id}.webp" alt=""><span><small>0${i+1}　/　${projects[id].name}</small><b>${title}</b>${summary}</span>${icon('ChevronRight')}</button>`).join('')
 const guide=`<h3>${icon("Bot")}　向导机器人</h3><p>想查哪段经历？输入项目名、行业或技能，在本地档案中检索。</p><div class="tabs"><button data-query="经营">经营分析</button><button data-query="实习">企业实习</button><button data-query="Agent">智能体经历</button></div><input type="text" id="ask" placeholder="例如　门店、SQL、实习" aria-label="搜索经历"><div id="matches"></div>`
+function archive(p){
+  const pages=[...p.evidence,...p.images]
+  return `<h3>${p.name}</h3>${p.id==='snacks'?p.awards.map(cert).join(''):''}
+    <div class="sheets">${pages.map((file,i)=>{
+      const label=i<p.evidence.length?'报告 · 第 '+file.match(/\d+/)[0]+' 页':'作品图 '+(i-p.evidence.length+1)
+      return `<button data-img="${file}"><img loading="lazy" src="assets/thumbs/${file}.webp" alt=""><span>${label} ${icon('ZoomIn')}</span></button>`
+    }).join('')}</div>${external(p)}`
+}
 function page(key){
   origin=key
   if(key==='about')show('关于何思源','How I work',`${profile}
@@ -44,7 +76,7 @@ function page(key){
   <h3>把判断写成别人能接着做的步骤</h3>
   <p>做店长 AI 副驾时，我把这套问题写进了产品。比如看到营业额下降，先看订单量和客单价。有商品明细，再追到单品。缺少成本数据，就告诉店长还要补什么，避免把销售额当成利润。</p>
   ${row(projects.shop,'查看产品原型、诊断规则和营销方案')}${email}`)
-  if(key==='routes')show('岗位匹配导览','Choose a route',`<p>选择招聘方向，按推荐顺序浏览项目。进入展馆后，可从展台下方直接切换到下一站。</p><div class="tabs">${routes.map(([name],i)=>`<button class="${i===route?'active':''}" data-route="${i}">${name}</button>`).join('')}</div>${routes[route][1].map((id,i)=>row(projects[id],`0${i+1}　${halls[projects[id].hall][0]}　·　${projects[id].tags.join(' / ')}`)).join('')}${guide}`)
+  if(key==='routes')show('岗位匹配导览','Choose a route',`<p>选择招聘方向，按推荐顺序浏览项目。进入项目后，可在岗位路线中切换到下一站。</p><div class="tabs">${routes.map(([name],i)=>`<button class="${i===route?'active':''}" data-route="${i}">${name}</button>`).join('')}</div>${routes[route][1].map((id,i)=>row(projects[id],`0${i+1}　${halls[projects[id].hall][0]}　·　${projects[id].tags.join(' / ')}`)).join('')}${guide}`)
   if(key==='awards')show('荣誉成长长廊','Awards & milestones',`<p>选择奖项查看证书原件。团队比赛按作品获奖等级展示。</p>${[...awards].sort((a,b)=>b[0].localeCompare(a[0])).map(cert).join('')}
   <h3>实践历程</h3><p>2024.09　进入长江大学计算机科学与技术专业学习。</p><p>2026.06 — 08　在上海杰兰路参与新能源 SUV 竞品分析。</p><p>2026 年　带队完成珀莱雅建模项目与店长 AI 副驾，参与赔伴的用户需求研究和路演设计。</p>${row(projects.hack)}`)
   if(key==='future')show('工作期待','What I want to work on',`<h1>我想跟完一次业务改进的全过程</h1>
@@ -73,7 +105,7 @@ function page(key){
   <h3>联系方式与荣誉</h3>${email}<button class="action" data-page="awards">查看竞赛证书 ${icon('Trophy')}</button>`)
   if(key==='cases')show('代表案例','Selected work',`<h1>从顾客选车到店长促销</h1><p>我通常从一线的具体问题入手，用数据判断先解决哪一个，再把建议写进服务流程、经营方案或产品原型。</p>${cases}`)
   if(key==='proof')show('项目证据库','Project archive',`<div class="tabs"><button data-page="awards">${icon('Trophy')} 证书原件</button><button data-id="ming">${icon('Rotate3d')} 游戏模型</button></div>
-    ${pool.filter(p=>p.evidence.length||p.images.length).map(p=>`<h3>${p.name}</h3>${p.id==="snacks"?p.awards.map(cert).join(""):""}${reports(p)}${p.images.map((file,i)=>`<button class="action" data-img="${file}">${icon('ZoomIn')} 作品图 ${i+1}</button>`).join('')}${external(p)}`).join('')}`)
+    ${pool.filter(p=>p.evidence.length||p.images.length).map(archive).join('')}`)
 }
 function widget(id){
   if(id==='skill')return `<h3>Data Quality Reviewer · 数据质量复核</h3>
@@ -150,27 +182,36 @@ function project(id){
   const items=guided?routes[route][1].map(k=>projects[k]):hallItems(p.hall)
   const related={snacks:'pro',auto:'shift',commerce:'bi',bi:'commerce',hack:'shop',flower:'pro',pro:'flower'}
   const model=['auto','flower','ming'].includes(id)
-  const visual=model?`<button class="action art-link" hidden>${icon('ZoomIn')} 看大图</button><div id="viewport" aria-label="可拖动旋转的三维展品"></div><div class="hint">${icon('Rotate3d')} 拖动旋转 / 滚轮或双指缩放</div>`:caseVisual(p)
+  const art=model?`<button class="action art-link" hidden>${icon('ZoomIn')} 看大图</button><div id="viewport" aria-label="可拖动旋转的三维展品"></div><div class="hint">${icon('Rotate3d')} 拖动旋转 / 滚轮或双指缩放</div>`:plate("plate-"+p.hall)
   const step=highlights.find(([key])=>key===id)
   const question=step?step[1]:p.question
-  show(h[0],h[1],`<div class="exhibit"><aside class="studio">
-   ${visual}<div id="items" aria-label="${guided?'岗位路线':'展馆项目'}">${items.map((q,i)=>`<button class="${q===p?'active':''}" data-id="${q.id}"><small>0${i+1}</small>${q.name}${icon('ChevronRight')}</button>`).join('')}</div></aside>
-   <article><div class="eyebrow">${p.industry}　/　${p.status}${p.time?'　/　'+p.time:''}</div><h1>${p.name}</h1>
+  const coverShown=id==='ming'||(!model&&!briefs[id]&&id!=='pro'&&id!=='bi')
+  const actions=external(p)+(id==='snacks'?`<button class="prize" data-img="snacks-national.jpg">${icon('Trophy')} 全国总决赛一等奖 <span>查看证书</span>${icon('ArrowUpRight')}</button>`:'')
+  show(h[0],h[1],`
+   <h1>${p.name}</h1>
+   ${actions?`<div class="actions">${actions}</div>`:''}
    <div class="lead"><b>${question}</b><p>${p.role}</p></div>
-   ${p.metrics.length?`<div class="metrics">${p.metrics.map(m=>{let [n,label]=m.split('｜');return '<div><b>'+n+'</b><small class="note">'+label+'</small></div>'}).join('')}</div>`:''}
-   ${p.id==='snacks'?'<button class="action" data-img="snacks-national.jpg">全国总决赛一等奖 · 查看证书</button>':''}${external(p)}
+   ${p.metrics.length?`<div class="metrics">${p.metrics.map(m=>{
+     const [value,label]=m.split('｜')
+     return `<div><b>${value.replace(/([一-龥]+)/g,'<span>$1</span>')}</b><small class="note">${label}</small></div>`
+   }).join('')}</div>`:''}
    ${id==='ming'?`<h3>第二章 · 京师烟火　实机截图</h3>
     <div class="gallery"><button class="thumb gameplay" data-img="${p.images[0]}" aria-label="放大查看京师烟火实机截图"><img src="assets/${p.images[0]}" alt="红衣角色站在京师街市，前方是灯楼，两侧是瓷器铺和染坊">${icon('ZoomIn')}</button></div>`:''}
    ${step?`<h3>${p.question}</h3><p>${p.background}</p>`:''}
    <h3>${p.status==='在研'?'研究设计':'分析与取舍'}</h3><p>${step?'':p.background}${p.method}</p>
+   ${model?'':caseVisual(p)}
    <h3>${p.status==='在研'?'研究进度':'项目产出'}</h3><p>${p.result}</p>
    <p class="source">${p.source}</p>
-   ${reports(p)}${p.id==='snacks'?'':p.awards.map(cert).join('')}${widget(id)}${gallery(id==='ming'?p.images.slice(1):p.images)}
+   ${reports(p)}${p.id==='snacks'?'':p.awards.map(cert).join('')}${widget(id)}${gallery(coverShown?p.images.slice(1):p.images)}
    <h3>我的复盘</h3><p>${p.review}</p>
    <div class="tags">${p.tags.map(t=>'<span class="tag">'+t+'</span>').join('')}</div>
-   ${related[id]?'<h3>关联作品</h3>'+row(projects[related[id]]):''}${p.hall===2?guide:''}</article></div>`,true)
+   ${related[id]?'<h3>关联作品</h3>'+row(projects[related[id]]):''}${p.hall===2?guide:''}`,{
+    art,label:guided?'岗位路线':'展馆项目',
+    counter:`0${items.indexOf(p)+1}　/　0${items.length}`,
+    meta:`${icon(h[2])} ${p.industry}${p.time?`<i></i>${p.time}`:''}<span class="status">${p.status}</span>`,
+    items:items.map((q,i)=>`<button class="${q===p?'active':''}" data-id="${q.id}"><small>0${i+1}</small><span>${q.name.replace(/ · (.*)/,'<span> · $1</span>')}</span>${icon('ChevronRight')}</button>`).join('')
+  })
   if(model)stage.open(p)
-  $('#items .active').scrollIntoView({block:'nearest',inline:'nearest'})
   if(id==='skill')checkOrders()
   if(id==='bi')chart()
 }
